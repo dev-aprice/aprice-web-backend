@@ -82,7 +82,8 @@ export const updatePartner = async (
   req: Request,
   res: Response
 ): Promise<void> => {
-  const { id } = req.params
+  // La ruta es /update-partner/:partnerId
+  const id = req.params.partnerId ?? req.params.id
   const partnerData: IPartnerInstance = req.body
 
   try {

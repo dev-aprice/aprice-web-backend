@@ -91,7 +91,8 @@ const deletePartner = (req, res) => __awaiter(void 0, void 0, void 0, function* 
 });
 exports.deletePartner = deletePartner;
 const updatePartner = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    const { id } = req.params;
+    // La ruta es /update-partner/:partnerId
+    const id = req.params.partnerId ?? req.params.id;
     const partnerData = req.body;
     try {
         const partner = yield model_1.default.findByPk(parseInt(id, 10));
