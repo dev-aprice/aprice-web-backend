@@ -107,14 +107,17 @@ const getServiceBySlug = (req, res) => __awaiter(void 0, void 0, void 0, functio
 });
 exports.getServiceBySlug = getServiceBySlug;
 const updateService = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    const { id, name, resume, description, slug, id_client, subservices } = req.body;
+    var _a;
+    const { id, name, resume, description, slug, subservices } = req.body;
+    // El asociado se guarda en la columna id_partner. Se acepta id_client por compatibilidad.
+    const id_partner = (_a = req.body.id_partner) !== null && _a !== void 0 ? _a : req.body.id_client;
     try {
         let existingService = yield model_1.default.findByPk(id);
         if (!existingService) {
             res.status(404).json({ error: 'Servicio no encontrado' });
             return;
         }
-        yield existingService.update({ name, resume, description, slug, id_client });
+        yield existingService.update(Object.assign({ name, resume, description, slug }, (id_partner ? { id_partner } : {})));
         if (subservices && subservices.length > 0) {
             for (const subservice of subservices) {
                 yield (0, controller_1.updateSubservices)(subservice, id);

@@ -123,8 +123,10 @@ export const updateService = async (
   req: Request,
   res: Response
 ): Promise<void> => {
-  const { id, name, resume, description, slug, id_client, subservices } =
-    req.body
+  const { id, name, resume, description, slug, subservices } = req.body
+  // El asociado se guarda en la columna id_partner. Se acepta id_client por
+  // compatibilidad con versiones anteriores del panel.
+  const id_partner = req.body.id_partner ?? req.body.id_client
 
   try {
     let existingService = await Service.findByPk(id)
@@ -134,7 +136,13 @@ export const updateService = async (
       return
     }
 
-    await existingService.update({ name, resume, description, slug, id_client })
+    await existingService.update({
+      name,
+      resume,
+      description,
+      slug,
+      ...(id_partner ? { id_partner } : {})
+    })
 
     if (subservices && subservices.length > 0) {
       for (const subservice of subservices) {
