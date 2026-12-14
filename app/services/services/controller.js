@@ -18,6 +18,7 @@ const model_2 = __importDefault(require("../subservices/model"));
 const model_3 = __importDefault(require("../subservice-details/model"));
 const controller_1 = require("../subservices/controller");
 const model_4 = __importDefault(require("../partners/model"));
+const model_5 = __importDefault(require("../social-media/model"));
 const createService = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const { name, resume, description, slug, id_partner, subservices, } = req.body;
     try {
@@ -83,6 +84,7 @@ const getServiceBySlug = (req, res) => __awaiter(void 0, void 0, void 0, functio
             include: [
                 {
                     model: model_4.default,
+                    include: [{ model: model_5.default }],
                 },
                 {
                     model: model_2.default,

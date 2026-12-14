@@ -10,6 +10,7 @@ import {
 import { IServices } from './interface'
 import { Model } from 'sequelize'
 import Partner from '../partners/model'
+import SocialMedia from '../social-media/model'
 
 interface IServiceModel extends Model {
   id: number
@@ -97,6 +98,7 @@ export const getServiceBySlug = async (
       include: [
         {
           model: Partner,
+          include: [{ model: SocialMedia }],
         },
         {
           model: SubService,
