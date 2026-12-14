@@ -1,26 +1,42 @@
 "use strict";
-var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
-    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
-    return new (P || (P = Promise))(function (resolve, reject) {
-        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
-        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
-        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
-        step((generator = generator.apply(thisArg, _arguments || [])).next());
-    });
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.sendEmail = void 0;
 const resend_1 = require("resend");
-const resend = new resend_1.Resend('re_BaHJexb5_6L1WpT7ebfZEoSHBWGYwiCPW');
-const sendEmail = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+// La clave de Resend y el correo de destino se configuran en Railway
+// (variables RESEND_API_KEY y CONTACT_EMAIL). Nunca se escriben en el código.
+const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'valentina@aprice.cl';
+// Límite simple contra spam: máximo 5 mensajes cada 10 minutos por IP
+const WINDOW_MS = 10 * 60 * 1000;
+const MAX_PER_WINDOW = 5;
+const hits = new Map();
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const sendEmail = async (req, res) => {
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey) {
+        res.status(503).json({ msg: 'El envío de correos no está configurado' });
+        return;
+    }
+    const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
+    const now = Date.now();
+    const recent = (hits.get(ip) || []).filter((t) => now - t < WINDOW_MS);
+    if (recent.length >= MAX_PER_WINDOW) {
+        res.status(429).json({ msg: 'Demasiados mensajes, intenta más tarde' });
+        return;
+    }
+    hits.set(ip, [...recent, now]);
     try {
-        const { from, subject, html, name } = req.body;
-        console.log(from, subject, html, name);
-        yield resend.emails.send({
-            from: 'onboarding@resend.dev',
-            to: 'valentina@aprice.cl',
-            subject: `${subject} de ${name} - [${from}]`,
-            html: html,
+        const { from, subject, html, name } = req.body || {};
+        if (!from || !html) {
+            res.status(400).json({ msg: 'Faltan datos del mensaje' });
+            return;
+        }
+        const resend = new resend_1.Resend(apiKey);
+        await resend.emails.send({
+            from: process.env.CONTACT_FROM || 'Aprice <onboarding@resend.dev>',
+            to: [CONTACT_EMAIL],
+            reply_to: String(from),
+            subject: `${String(subject || 'Mensaje desde aprice.cl').slice(0, 120)} de ${escapeHtml(String(name || '')).slice(0, 80)}`,
+            html: String(html).slice(0, 20000),
         });
         res.status(201).json({ msg: 'Mensaje enviado correctamente' });
     }
@@ -29,5 +45,5 @@ const sendEmail = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
             msg: 'Ha ocurrido un error al enviar el correo',
         });
     }
-});
+};
 exports.sendEmail = sendEmail;

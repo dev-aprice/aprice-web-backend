@@ -1,19 +1,49 @@
 import { Request, Response } from 'express'
 import { Resend } from 'resend'
 
-const resend = new Resend('re_BaHJexb5_6L1WpT7ebfZEoSHBWGYwiCPW')
+// La clave de Resend y el correo de destino se configuran en Railway
+// (variables RESEND_API_KEY y CONTACT_EMAIL). Nunca se escriben en el código.
+const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'valentina@aprice.cl'
+
+// Límite simple contra spam: máximo 5 mensajes cada 10 minutos por IP
+const WINDOW_MS = 10 * 60 * 1000
+const MAX_PER_WINDOW = 5
+const hits = new Map<string, number[]>()
+
+const escapeHtml = (s: string) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c])
 
 export const sendEmail = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { from, subject, html, name } = req.body
-    console.log(from, subject, html, name)
+  const apiKey = process.env.RESEND_API_KEY
+  if (!apiKey) {
+    res.status(503).json({ msg: 'El envío de correos no está configurado' })
+    return
+  }
 
+  const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim()
+  const now = Date.now()
+  const recent = (hits.get(ip) || []).filter((t) => now - t < WINDOW_MS)
+  if (recent.length >= MAX_PER_WINDOW) {
+    res.status(429).json({ msg: 'Demasiados mensajes, intenta más tarde' })
+    return
+  }
+  hits.set(ip, [...recent, now])
+
+  try {
+    const { from, subject, html, name } = req.body || {}
+    if (!from || !html) {
+      res.status(400).json({ msg: 'Faltan datos del mensaje' })
+      return
+    }
+
+    const resend = new Resend(apiKey)
     await resend.emails.send({
-      from: 'onboarding@resend.dev',
-      to: ['valentina@aprice.cl', 'maigrojas@gmail.com'],
-      subject: `${subject} de ${name} - [${from}]` as string,
-      html: html as string,
-    })
+      from: process.env.CONTACT_FROM || 'Aprice <onboarding@resend.dev>',
+      to: [CONTACT_EMAIL],
+      reply_to: String(from),
+      subject: `${String(subject || 'Mensaje desde aprice.cl').slice(0, 120)} de ${escapeHtml(String(name || '')).slice(0, 80)}`,
+      html: String(html).slice(0, 20000),
+    } as any)
 
     res.status(201).json({ msg: 'Mensaje enviado correctamente' })
   } catch (error) {

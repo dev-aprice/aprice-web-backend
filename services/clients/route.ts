@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { requireAuth } from '../auth/middlewares/requireAuth'
 import {
   createClient,
   deleteClient,
@@ -9,8 +10,8 @@ import {
 const router = Router()
 
 router.get('/get-all-clients', getAllClients)
-router.post('/create-client', createClient)
-router.delete('/delete-client/:id', deleteClient)
-router.put('/update-client/:id', updateClient)
+router.post('/create-client', requireAuth, createClient)
+router.delete('/delete-client/:id', requireAuth, deleteClient)
+router.put('/update-client/:id', requireAuth, updateClient)
 
 export default router
